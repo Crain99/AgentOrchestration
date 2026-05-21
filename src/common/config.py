@@ -4,6 +4,8 @@ import os
 import json
 from typing import Any, Dict, Optional
 
+from src.common.errors import ConfigurationError
+
 
 class Config:
     def __init__(self, config_path: Optional[str] = None):
@@ -14,7 +16,14 @@ class Config:
 
     def load(self, path: str) -> None:
         with open(path) as f:
-            self._data = json.load(f)
+            loaded_data = json.load(f)
+
+        self._validate_data(loaded_data)
+        self._data = loaded_data
+
+    def _validate_data(self, data: Any) -> None:
+        if not isinstance(data, dict):
+            raise ConfigurationError("config file must contain a JSON object")
 
     def _load_env_overrides(self) -> None:
         prefix = "AO_"

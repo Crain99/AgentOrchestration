@@ -1,5 +1,9 @@
+import json
+
 import pytest
+
 from src.common.config import Config
+from src.common.errors import ConfigurationError
 
 
 class TestConfig:
@@ -31,6 +35,46 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_failed_reload_preserves_existing_config(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"app": {"name": "stable", "port": 8080}}')
+        config = Config(str(config_file))
+
+        malformed_file = tmp_path / "malformed.json"
+        malformed_file.write_text('{"app": {"name": "broken"')
+
+        with pytest.raises(json.JSONDecodeError):
+            config.load(str(malformed_file))
+
+        assert config.to_dict() == {"app": {"name": "stable", "port": 8080}}
+
+    def test_invalid_reload_preserves_existing_config(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"app": {"name": "stable", "port": 8080}}')
+        config = Config(str(config_file))
+
+        invalid_file = tmp_path / "invalid.json"
+        invalid_file.write_text('["not", "a", "mapping"]')
+
+        with pytest.raises(ConfigurationError):
+            config.load(str(invalid_file))
+
+        assert config.to_dict() == {"app": {"name": "stable", "port": 8080}}
+
+    def test_successful_reload_replaces_existing_config(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"app": {"name": "old"}, "legacy": true}')
+        config = Config(str(config_file))
+
+        replacement_file = tmp_path / "replacement.json"
+        replacement_file.write_text(
+            '{"app": {"name": "new"}, "feature": true}'
+        )
+
+        config.load(str(replacement_file))
+
+        assert config.to_dict() == {"app": {"name": "new"}, "feature": True}
 
 # 2019-02-01T18:58:35 update
 
